@@ -1,0 +1,5 @@
+# Lock immutable verification harness and CI workflow to maintainers only
+/harness/ @maintainers
+/.github/ @maintainers
+/data/DATA_MANIFEST.json @maintainers
+/leaderboard/ @maintainers

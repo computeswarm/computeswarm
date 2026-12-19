@@ -1,0 +1,52 @@
+name: Anti-Reward-Hack Verification Gate
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce immutable harness & zero-conflict PR rules
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          echo "Changed files:"
+          echo "$CHANGED"
+          for f in $CHANGED; do
+            case "$f" in
+              experiments/*) ;;
+              *)
+                echo "::error::PRs may ONLY add files under experiments/<id>/. Modified forbidden path: $f"
+                exit 1
+                ;;
+            esac
+          done
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies (CPU PyTorch for audit & canaries)
+        run: uv sync
+
+      - name: Run red-team anti-cheat suite
+        run: uv run python -m harness.test_anticheat
+
+      - name: Audit all proposals (AST + Causality + Batch Independence + FlopCounterMode)
+        run: |
+          for prop in experiments/*/proposal.py; do
+            exp_dir=$(dirname "$prop")
+            if [ ! -f "$exp_dir/hypothesis.md" ]; then
+              echo "::error::Missing $exp_dir/hypothesis.md"
+              exit 1
+            fi
+            uv run python -m harness.audit "$prop"
+            uv run python -m harness.verify "$prop" --audit-only
+          done

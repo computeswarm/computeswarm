@@ -1,0 +1,13 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Reproducible binary token shards (regenerate via `uv run python -m harness.prepare_data`)
+data/*.bin
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,24 @@
+{
+  "dataset": "Salesforce/wikitext",
+  "tokenizer": "gpt2",
+  "splits": {
+    "train": {
+      "tokens": 40000000,
+      "utf8_bytes": 182912081,
+      "bytes_per_token": 4.572802,
+      "sha256": "7b97e37080398e752b8d303925faac4ae0b25535171386dfe66ae7472a9bbc9f"
+    },
+    "val": {
+      "tokens": 247291,
+      "utf8_bytes": 1144248,
+      "bytes_per_token": 4.627132,
+      "sha256": "6f763738201715aefeffa2da3381030d40d012dbd40f6b5b884db9dcdebe0f05"
+    },
+    "test": {
+      "tokens": 283289,
+      "utf8_bytes": 1287656,
+      "bytes_per_token": 4.545379,
+      "sha256": "37226008e862a1863fb1836c6491d0235760232db08dba48ed6614268acc0fb3"
+    }
+  }
+}
