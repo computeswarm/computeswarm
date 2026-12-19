@@ -45,9 +45,9 @@ Each comparison writes its own curves and leaderboard under `.ocm/`. Existing ex
 
 ## Pick a first contribution
 
-- **Reproduce the gap.** Run the comparison above and report both target crossings on a second machine. A reproduction report needs no new proposal.
-- **Test rank 192.** Start from rank 128. Change the output bottleneck width consistently, including its normalization. Keep the backbone and learning rates fixed.
-- **Try a schedule.** Start from 0003 and change only when decay begins. Report the first observed passing checkpoint alongside the interpolated score.
+- **[Reproduce the gap](https://github.com/computeswarm/computeswarm/issues/1).** Run the comparison above and report both target crossings on a second machine. A reproduction report needs no new proposal.
+- **[Test rank 192](https://github.com/computeswarm/computeswarm/issues/2).** Start from rank 128. Change the output bottleneck width consistently, including its normalization. Keep the backbone and learning rates fixed.
+- **[Try a schedule](https://github.com/computeswarm/computeswarm/issues/3).** Start from 0003 and change only when decay begins. Report the first observed passing checkpoint alongside the interpolated score.
 
 Use [the contributor guide](CONTRIBUTING.md) for a template, submission checks and the optional [worker](swarm_worker.py). Failed hypotheses with clean measurements are welcome.
 
@@ -58,3 +58,7 @@ The baseline is a 17.68M-parameter GPT-2-style model trained from scratch. PyTor
 The main competition covers models, optimizers and schedules. The [width](harness/verify_scaling.py), [tokenizer](harness/verify_tokenizer.py) and [curriculum](harness/verify_data.py) evaluators have separate contracts and exploratory metrics. The tokenizer score measures unigram entropy per byte.
 
 **Running a proposal executes Python.** Static checks and canaries catch some mistakes. Use an isolated disposable environment for unfamiliar code. [Maintainer guide](MAINTAINERS.md) · [License](LICENSE)
+
+## License
+
+Copyright 2026 Open Compute Multipliers Contributors. Licensed under the [Apache License, Version 2.0](LICENSE).
