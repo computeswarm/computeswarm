@@ -157,8 +157,11 @@ def _safe_type(*args):
     return type(args[0])
 
 
-def load_proposal_sandboxed(path: str) -> dict[str, Any]:
-    audit = audit_proposal(path)
+def load_proposal_sandboxed(
+    path: str,
+    required_funcs: tuple[str, ...] = ("build_model", "build_optimizer"),
+) -> dict[str, Any]:
+    audit = audit_proposal(path, required_funcs=required_funcs)
     if not audit.ok:
         raise RuntimeError("Static AST Audit FAILED:\n  - " + "\n  - ".join(audit.errors))
 

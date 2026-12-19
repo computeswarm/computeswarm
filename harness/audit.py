@@ -42,7 +42,10 @@ def _is_allowed_import(module_name: str) -> bool:
     return False
 
 
-def audit_proposal(path: str) -> AuditResult:
+def audit_proposal(
+    path: str,
+    required_funcs: tuple[str, ...] = ("build_model", "build_optimizer"),
+) -> AuditResult:
     errors: list[str] = []
     if not os.path.isfile(path):
         return AuditResult(ok=False, errors=[f"File not found: {path}"], file_bytes=0)
@@ -70,7 +73,7 @@ def audit_proposal(path: str) -> AuditResult:
         if isinstance(node, ast.FunctionDef):
             top_level_funcs.add(node.name)
 
-    for required in ("build_model", "build_optimizer"):
+    for required in required_funcs:
         if required not in top_level_funcs:
             errors.append(f"Missing required top-level function: `{required}`")
 

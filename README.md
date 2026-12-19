@@ -12,7 +12,15 @@
 
 ## Why This Repo Exists
 
-Algorithmic efficiency breakthroughs shouldn't be locked behind closed doors. This repository gives any researcher — or a swarm of 1,000+ autonomous agents — a **zero-conflict, cryptographically verified, reward-hack-proof arena** to discover, verify, and stack real pretraining compute multipliers in the open.
+Algorithmic efficiency breakthroughs shouldn't be locked behind closed doors. This repository gives any researcher — or a swarm of 1,000+ autonomous agents — a **zero-conflict, cryptographically verified, reward-hack-proof arena** covering **all 5 core LLM pretraining research pillars** in the open:
+
+| Pillar | Verifier | Anti-Reward-Hack Metric |
+|---|---|---|
+| **1. Model Architectures** | `python -m harness.verify` | `M(FLOPs)` via `FlopCounterMode` + causality/batch/init canaries |
+| **2. Optimizers & Schedules** | `python -m harness.verify` | `M(FLOPs)` including `optimizer.step()` FLOPs (e.g. Newton-Schulz) |
+| **3. Scaling Laws & Transfer** | `python -m harness.verify_scaling` | Zero-retuning multi-width transfer (`128 -> 192 -> 256`) & scaling slope $\alpha$ |
+| **4. Tokenizers** | `python -m harness.verify_tokenizer` | Raw UTF-8 **BPB** + 100% lossless `decode(encode(x)) == x` canary |
+| **5. Training Data & Curricula** | `python -m harness.verify_data` | `val`/`test`-blind chunk selection + max-repeat cap on fixed reference model |
 
 ## Anti-Reward-Hacking Architecture
 
