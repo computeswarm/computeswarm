@@ -1,56 +1,62 @@
-name: Anti-Reward-Hack Verification Gate
+name: Verify experiments
 
 on:
   pull_request:
-    branches: [ main ]
+    branches: [main]
   push:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Enforce immutable harness & zero-conflict PR rules
+      - name: Select trusted base before running repository code
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          git switch --detach --force "$BASE_SHA"
+
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.9.18"
+          enable-cache: false
+
+      - name: Install CPU verifier
+        run: sh scripts/install_cpu.sh
+
+      - name: Test harness and published snapshot
+        run: |
+          set -euo pipefail
+          .venv/bin/python -m harness.test_anticheat
+          .venv/bin/python -m unittest discover -s tests
+
+      - name: Check one new experiment using the base verifier
         if: github.event_name == 'pull_request'
         run: |
-          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
-          echo "Changed files:"
-          echo "$CHANGED"
-          for f in $CHANGED; do
-            case "$f" in
-              experiments/*/result_official.json)
-                echo "::error::PRs may NOT submit result_official.json (reserved for independent maintainer/CI reproduction)."
-                exit 1
-                ;;
-              experiments/*) ;;
-              *)
-                echo "::error::PRs may ONLY add files under experiments/<id>/. Modified forbidden path: $f"
-                exit 1
-                ;;
-            esac
-          done
+          set -euo pipefail
+          git read-tree "$GITHUB_SHA"
+          .venv/bin/python -m scripts.check_submission --materialize
+          proposal=$(git diff --cached --name-only HEAD -- 'experiments/*/proposal.py')
+          scripts/run_sandboxed.sh "$proposal" --audit-only
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v4
-
-      - name: Install dependencies (CPU PyTorch for audit & canaries)
-        run: uv sync
-
-      - name: Run red-team anti-cheat suite
-        run: uv run python -m harness.test_anticheat
-
-      - name: Audit all proposals on clean checkout (AST + Causality + Batch Independence + FlopCounterMode)
-        run: |
-          for prop in experiments/*/proposal.py; do
-            exp_dir=$(dirname "$prop")
-            if [ ! -f "$exp_dir/hypothesis.md" ]; then
-              echo "::error::Missing $exp_dir/hypothesis.md"
-              exit 1
-            fi
-            uv run python -m harness.audit "$prop"
-            uv run python -m harness.verify "$prop" --audit-only
-          done
+      - name: Smoke test isolated runner
+        if: github.event_name == 'push'
+        run: scripts/run_sandboxed.sh experiments/0000_baseline_gpt2/proposal.py --audit-only

@@ -13,7 +13,7 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
-def check(base):
+def check(base, materialize=False):
     rev = (
         git("rev-parse", "--verify", "--end-of-options", base + "^{commit}")
         .decode()
@@ -39,13 +39,6 @@ def check(base):
             git("ls-files", "--stage", "--", name).startswith(b"100644 "),
             "Regular files only",
         )
-        path = ROOT / name
-        require(
-            not path.is_symlink()
-            and path.stat().st_size <= 1_000_000
-            and path.read_bytes() == git("show", ":" + name),
-            f"Restage {name}",
-        )
     require(len(folders) == 1, "Submit one experiment")
     path = experiment(folders.pop())
     require(
@@ -57,6 +50,22 @@ def check(base):
         required <= files <= required | {"result_standard.json"},
         "Include proposal, hypothesis and fast result. Standard is optional.",
     )
+    if materialize:
+        # In CI only the Git index contains the untrusted merge. Extract plain
+        # files after validating all names, modes, and the absence of the folder.
+        path.mkdir()
+    for filename in sorted(files):
+        target = path / filename
+        blob = ":" + str(target.relative_to(ROOT))
+        require(int(git("cat-file", "-s", blob)) <= 1_000_000, "Oversized submission")
+        contents = git("show", blob)
+        if materialize:
+            with target.open("xb") as out:
+                out.write(contents)
+        require(
+            not target.is_symlink() and target.read_bytes() == contents,
+            f"Restage {filename}",
+        )
     require((path / "hypothesis.md").read_text().strip(), "Empty hypothesis")
     result = audit_proposal(str(path / "proposal.py"))
     require(result.ok, str(result.errors))
@@ -75,7 +84,13 @@ if __name__ == "__main__":
         default="HEAD",
         help="Trusted base commit, default HEAD for staged files",
     )
+    parser.add_argument(
+        "--materialize",
+        action="store_true",
+        help="CI only. Extract validated staged files into a fresh base checkout",
+    )
+    args = parser.parse_args()
     try:
-        check(parser.parse_args().base)
+        check(args.base, args.materialize)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
         sys.exit(f"Submission rejected: {e}")

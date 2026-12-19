@@ -3,8 +3,8 @@
 ## Before making the repository public
 
 - Confirm the owner, repository name, license, author email visibility and attribution for contributions. Check the full Git history before pushing. Use a reviewed release snapshot if previous commits contain machine-local contact details.
-- Enable issues and private vulnerability reporting. Set a real owner for the protected paths. The current CODEOWNERS file uses the placeholder @maintainers. Require review and status checks on main and disable force pushes.
-- Keep Actions on manual approval for external contributions. Use disposable hosted runners with read-only tokens, no repository secrets and no access to internal resources. If these conditions cannot be enforced, disable Actions for the public intake and use the manual process below. The current workflow executes submitted Python directly. It does not use the Docker wrapper or enforce one new directory. Its passing status is insufficient for promotion.
+- Enable issues and private vulnerability reporting. Ensure @Valeriidrasken has write access and confirm CODEOWNERS resolves in the chosen repository. Require review and status checks on main and disable force pushes.
+- Keep Actions on manual approval for external contributions. Use disposable hosted runners with read-only tokens, no repository secrets and no access to internal resources. If these conditions cannot be enforced, disable Actions for the public intake and use the manual process below. Review workflow changes before approving a run. The PR job switches to the trusted base, validates the staged merge tree, extracts one new experiment and runs its pre-training audit in Docker. Its passing status is insufficient for promotion.
 - Test one internal PR and one fork PR before inviting a crowd. Check that regular contributors cannot modify workflows or existing experiments. Pin the challenge, the reproduction task and a beginner task. Keep roles and expected review capacity public.
 
 ## Review a submission
@@ -27,7 +27,7 @@ The Docker helper uses Linux CPU wheels for ARM64 and x86-64, a read-only root, 
 uv run --locked python -m scripts.ocm compare 0003_shift_canon_gated_polar_muon 20261219_codex_rank128 --tier official --eval-test
 ```
 
-5. Publish only trusted reruns. Keep official and standard boards in their own output folders. For a curated public fast snapshot, use a clean release tree containing accepted fast results on comparable hardware. Never regenerate from arbitrary submitted JSON.
+5. Publish only trusted reruns. Keep official and standard boards in their own output folders. For a curated public fast snapshot, use a clean release tree containing only accepted fast results on comparable hardware. The snapshot checker evaluates only the experiments listed in the published registry. Pending experiments stay off the board until explicitly promoted. Never regenerate from arbitrary submitted JSON.
 
 ```sh
 uv run --locked python -m harness.leaderboard --tier fast

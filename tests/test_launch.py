@@ -85,6 +85,11 @@ class LaunchTests(unittest.TestCase):
             patch.object(ocm, "EXP", exp),
         ):
             check_submission.check("HEAD")
+            dst.rename(self.root / "unstaged")
+            check_submission.check("HEAD", materialize=True)
+            self.assertEqual(
+                (dst / "proposal.py").read_bytes(), (src / "proposal.py").read_bytes()
+            )
             (self.root / "README.md").write_text("unrelated change")
             git("add", "README.md")
             with self.assertRaises(ValueError):

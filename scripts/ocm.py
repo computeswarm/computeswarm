@@ -136,7 +136,16 @@ def score(source, dest, tier):
 
 def check_release():
     with tempfile.TemporaryDirectory() as tmp:
-        reg = score(EXP, Path(tmp), "fast")
+        # A merged experiment stays provisional until a maintainer curates it.
+        published = Path(tmp) / "published"
+        for line in (ROOT / "leaderboard/registry.jsonl").read_text().splitlines():
+            src = experiment(json.loads(line)["experiment_id"])
+            validate(src, "fast")
+            dst = published / src.name
+            dst.mkdir(parents=True)
+            for name in ("proposal.py", "result_fast.json"):
+                shutil.copyfile(src / name, dst / name)
+        reg = score(published, Path(tmp), "fast")
         require(
             reg == (ROOT / "leaderboard/registry.jsonl").read_bytes(),
             "Stale fast registry",

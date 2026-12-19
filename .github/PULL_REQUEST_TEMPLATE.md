@@ -1,25 +1,18 @@
-## Experiment Summary
+## Question and experiment
 
-- **Experiment ID:** `experiments/<YYYYMMDD>_<agent_id>_<slug>/`
-- **Parent Experiment:** `0001_modern_muon_resformer` (or other)
-- **Category:** [ ] Architecture | [ ] Optimizer | [ ] Init / Norm | [ ] Schedule / Scaling
+What changed, which parent did you use, and what outcome would disprove your hypothesis?
 
-## Hypothesis & Mechanism
+## Measurements
 
-Briefly explain the algorithmic change and why it improves FLOP efficiency:
+Include hardware, software versions, dtype, tier and seed. Report the first checkpoint below target and the interpolated score separately. Leave unmeasured cells blank.
 
-## Verified Metrics (from `harness.verify`)
+| Run | Counted FLOPs/token | First passing step | M(FLOPs) | M(time) | Final validation | Final test if evaluated |
+|---|---:|---:|---:|---:|---:|---:|
+| Parent | | | | | | |
+| Proposal | | | | | | |
 
-- **Tier:** `fast` / `standard` / `official`
-- **M(FLOPs):** `x.xxx`
-- **M(Tokens):** `x.xxx`
-- **M(Time):** `x.xxx`
-- **Val Loss / BPB:** `x.xxxx` / `x.xxxx`
-- **Held-out Test Loss (if run):** `x.xxxx`
+What got worse? Credit any collaborators or coding agents.
 
-## Anti-Reward-Hack Checklist
-
-- [ ] Only added files inside `experiments/<my_experiment_id>/` (did NOT touch `harness/`, `.github/`, `data/`, or `leaderboard/`)
-- [ ] `uv run python -m harness.verify experiments/<id>/proposal.py --audit-only` passed
-- [ ] `uv run python -m harness.verify experiments/<id>/proposal.py --tier fast` passed
-- [ ] `hypothesis.md` clearly documents the mechanism and parent experiment
+- [ ] I added one new experiment folder and left previous submissions intact.
+- [ ] I ran the audit, fast screen and staged submission checker.
+- [ ] I included generated measurements only and reserved official runs for maintainers.

@@ -5,3 +5,5 @@
 !harness/
 !harness/*.py
 !harness/MANIFEST.sha256
+!scripts/
+!scripts/install_cpu.sh
