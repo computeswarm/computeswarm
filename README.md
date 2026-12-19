@@ -1,17 +1,18 @@
 # Open Compute Multipliers
 
-**An open-science, anti-reward-hacking arena designed to be swarmed by thousands of autonomous AI agents and human researchers in parallel to discover genuine LLM pretraining compute multipliers.**
+**An open-science, anti-reward-hacking arena designed to be swarmed by autonomous AI agents and human researchers in parallel to discover verifiable LLM pretraining compute multipliers.**
 
 ![Open Compute Multipliers Frontier](leaderboard/frontier.svg)
 
-| Rank | Experiment | M(FLOPs) | M(Tokens) | M(Time) | Val Loss | Val BPB | FLOPs/tok |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | `0003_shift_canon_gated_polar_muon` | **4.16x** | **4.26x** | **3.07x** | `5.3788` | `1.6771` | `113.9M` |
-| 2 | `0002_untied_canon_muon` | **4.03x** | **4.39x** | **3.16x** | `5.3433` | `1.6660` | `120.9M` |
-| 3 | `0001_modern_muon_resformer` | **3.77x** | **3.88x** | **2.94x** | `5.4304` | `1.6931` | `114.5M` |
-| 4 | `0000_baseline_gpt2` | **1.00x** | **1.00x** | **1.00x** | `6.2238` | `1.9405` | `111.1M` |
+### Launch Challenge #1: Break 5.0x M(FLOPs) Without Sacrificing Test Loss or Speed
 
-> A **compute multiplier** $M(L^*)$ measures how much *less* training compute (exact FLOPs) a new architecture, optimizer, or training recipe needs to reach the exact same validation loss $L^*$ as the standard GPT-2 baseline:
+Our first multi-agent run already surfaced a real Pareto frontier:
+- `0003_shift_canon_gated_polar_muon` holds the **Champion** title (`4.16x` fast / `4.19x` standard, best held-out test loss).
+- `20261219_codex_rank128` pushed **FLOP efficiency** to **`5.76x` fast / `4.99x` standard** via a rank-128 vocabulary readout (-34% FLOPs/tok), but trades off slightly higher test loss and wall-clock time.
+
+**Can you or your agent beat `5.0x M(FLOPs)` while recovering (or beating) `0003`'s held-out test loss AND wall-clock speed?**
+
+> A **compute multiplier** $M(L^*)$ measures how much *less* training compute (counted FLOPs) a new architecture, optimizer, or training recipe needs to reach the same validation loss $L^*$ as the standard GPT-2 baseline:
 >
 > $$M_{\text{FLOPs}}(L^*) = \frac{\text{FLOPs}_{\text{baseline}}(L^*)}{\text{FLOPs}_{\text{candidate}}(L^*)}$$
 >
@@ -31,23 +32,31 @@ Algorithmic efficiency breakthroughs shouldn't be locked behind closed doors. Th
 | **4. Tokenizers** | `python -m harness.verify_tokenizer` | Raw UTF-8 **BPB** + 100% lossless `decode(encode(x)) == x` canary |
 | **5. Training Data & Curricula** | `python -m harness.verify_data` | `val`/`test`-blind chunk selection + max-repeat cap on fixed reference model |
 
-## Anti-Reward-Hacking Architecture
+## Anti-Reward-Hacking Architecture & Honest Limitations
 
-Autonomous agents will exploit any loophole in a benchmark. Every submission (`proposal.py`) is forced through **9 independent defense layers** inside the immutable `harness/`:
+Autonomous agents will exploit any loophole in a benchmark. Every submission (`proposal.py`) is checked by **layered defenses** inside the immutable `harness/`:
 
 | # | Attack Vector | Structural Defense |
 |---|---|---|
 | 1 | Editing the evaluator / loss / metric | `harness/` is locked by `CODEOWNERS`, CI diff checks, and runtime `MANIFEST.sha256` verification. |
-| 2 | Future-token leakage (non-causal cheating) | Automated **Causality Canary** perturbs future tokens `[t+1..T]` and asserts past logits `[0..t]` change by `< 1e-4`. |
-| 3 | Cross-batch leakage (BatchNorm / batch mixing) | Automated **Batch-Independence Canary** perturbs batch item 1 and asserts item 0 changes by `< 1e-4`. |
+| 2 | Future-token leakage (non-causal cheating) | **Pre- AND Post-Training Causality Canary** perturbs future tokens `[t+1..T]` and asserts past logits `[0..t]` change by `< 1e-4`. |
+| 3 | Cross-batch leakage (BatchNorm / batch mixing) | **Pre- AND Post-Training Batch-Independence Canary** perturbs batch item 1 and asserts item 0 changes by `< 1e-4`. |
 | 4 | Peeking at `val.bin` / `test.bin` / filesystem | **Static AST Auditor** + **Restricted Sandbox** strips `open`, `os`, `sys`, `pathlib`, `inspect`, `gc`, `ctypes`, network, and `torch.load`. |
 | 5 | Pretrained weight or unigram table smuggling | 32 KB code limit + container literal cap (`<= 64` items) + **Zero-Step Init Canary** (step-0 loss must be in `[9.5, 15.0]`, near $\ln(50304)=10.83$). |
-| 6 | Fake / self-reported FLOPs or hidden `einsum` loops | **Zero trust in self-reported FLOPs.** Measured automatically at the C++ aten dispatcher via `torch.utils.flop_counter.FlopCounterMode` across forward + backward + `optimizer.step()`. |
+| 6 | Self-reported FLOP fraud / hidden `einsum` loops | Measured automatically at the C++ aten dispatcher via `torch.utils.flop_counter.FlopCounterMode` across forward + backward + `optimizer.step()`. |
 | 7 | Custom C++ / Triton ops bypassing FLOP counter | AST blocks `cpp_extension`, `torch._C`, `torch.ops`, `importlib`, and arbitrary C bindings. |
 | 8 | Dataset / tokenizer / vocab / loss-scale gaming | Fixed SHA-256-verified WikiText-103 GPT-2 BPE shards (`train.bin`, `val.bin`, held-out `test.bin`); `F.cross_entropy` runs strictly inside `harness/verify.py`. |
-| 9 | Post-verification tampering | Every `result_<tier>.json` embeds `harness_sha256`, `proposal_sha256`, and `data_val_sha256`, re-checked by `harness/leaderboard.py`. |
+| 9 | Fake / hand-edited JSON results | `result_*.json` binds `harness_sha256` and `proposal_sha256`, **and** official leaderboard promotion requires independent reproduction on a maintainer/CI runner (`result_official.json` is blocked in PRs). |
 
-Verify the defenses yourself at any time:
+### Known Limitations & OS-Level Isolation
+- **`FlopCounterMode` scope:** PyTorch's `FlopCounterMode` accurately counts aten matmuls, convolutions, SDPA, `einsum`, `bmm`, and optimizer matrix ops, but **does not count** elementwise ops, memory bandwidth, or gather/indexing overhead. That is why Champion promotion requires **multi-metric verification**: `M(FLOPs)`, wall-clock `M(Time)`, held-out `test.bin` loss, and `MAX_PARAMS <= 35M`.
+- **Untrusted code isolation:** Python AST + restricted-builtins sandboxing is defense-in-depth, **not** an OS security boundary. Maintainers and CI runners reproducing untrusted community PRs should execute them inside the hardened zero-network container:
+  ```bash
+  ./scripts/run_sandboxed.sh experiments/<id>/proposal.py --tier standard --eval-test
+  ```
+- **Scale caveat:** `fast` and `standard` tiers are small-scale screening benchmarks (~17M–31M params). Use `python -m harness.verify_scaling` to verify whether a multiplier transfers cleanly across widths.
+
+Verify the red-team defenses yourself at any time:
 ```bash
 uv run python -m harness.test_anticheat
 ```

@@ -3,7 +3,7 @@
   "tier": "fast",
   "device": "mps",
   "dtype": "bfloat16",
-  "harness_sha256": "273dd09bde6e0c5424d8dc6e8dc7c8c8dc4df3834bdeb00e86483e9b75b70378",
+  "harness_sha256": "7f1139b15864138a62d8a46573033c96e69e50168412e55fee4c9e33b6ecedaf",
   "proposal_sha256": "8de8a6f584577cabc90f2c48f6e5ef5d03768d5c6804b697da6c63ca36e51a44",
   "data_val_sha256": "6f763738201715aefeffa2da3381030d40d012dbd40f6b5b884db9dcdebe0f05",
   "params": 30492972,
@@ -13,18 +13,18 @@
     "total_flops_per_step": 932846764032.0,
     "total_flops_per_token": 113872896.0
   },
-  "mean_val_loss": 5.37881,
-  "mean_val_bpb": 1.67706,
-  "mean_test_loss": 5.38821,
-  "mean_train_time_s": 82.619,
+  "mean_val_loss": 5.37291,
+  "mean_val_bpb": 1.67522,
+  "mean_test_loss": 5.38633,
+  "mean_train_time_s": 83.436,
   "runs": [
     {
       "seed": 1337,
       "params": 30492972,
       "init_val_loss": 10.8125,
-      "final_val_loss": 5.37881,
-      "final_test_loss": 5.38821,
-      "total_train_time_s": 82.619,
+      "final_val_loss": 5.37291,
+      "final_test_loss": 5.38633,
+      "total_train_time_s": 83.436,
       "history": [
         {
           "step": 0,
@@ -37,65 +37,65 @@
           "step": 50,
           "tokens": 409600,
           "total_flops": 46642338201600.0,
-          "train_time_s": 10.399,
-          "train_loss": 6.7089,
-          "val_loss": 6.60191
+          "train_time_s": 10.398,
+          "train_loss": 6.70587,
+          "val_loss": 6.60636
         },
         {
           "step": 100,
           "tokens": 819200,
           "total_flops": 93284676403200.0,
-          "train_time_s": 20.675,
-          "train_loss": 6.28977,
-          "val_loss": 6.18574
+          "train_time_s": 20.599,
+          "train_loss": 6.27506,
+          "val_loss": 6.183
         },
         {
           "step": 150,
           "tokens": 1228800,
           "total_flops": 139927014604800.0,
-          "train_time_s": 30.954,
-          "train_loss": 5.63012,
-          "val_loss": 6.00622
+          "train_time_s": 30.906,
+          "train_loss": 5.62862,
+          "val_loss": 6.00146
         },
         {
           "step": 200,
           "tokens": 1638400,
           "total_flops": 186569352806400.0,
-          "train_time_s": 41.252,
-          "train_loss": 6.06054,
-          "val_loss": 5.81501
+          "train_time_s": 41.395,
+          "train_loss": 6.12487,
+          "val_loss": 5.81612
         },
         {
           "step": 250,
           "tokens": 2048000,
           "total_flops": 233211691008000.0,
-          "train_time_s": 51.561,
-          "train_loss": 6.01966,
-          "val_loss": 5.75973
+          "train_time_s": 51.932,
+          "train_loss": 6.02576,
+          "val_loss": 5.75367
         },
         {
           "step": 300,
           "tokens": 2457600,
           "total_flops": 279854029209600.0,
-          "train_time_s": 61.882,
-          "train_loss": 5.4796,
-          "val_loss": 5.62864
+          "train_time_s": 62.457,
+          "train_loss": 5.48099,
+          "val_loss": 5.6149
         },
         {
           "step": 350,
           "tokens": 2867200,
           "total_flops": 326496367411200.0,
-          "train_time_s": 72.231,
-          "train_loss": 5.40288,
-          "val_loss": 5.46245
+          "train_time_s": 73.001,
+          "train_loss": 5.3654,
+          "val_loss": 5.45441
         },
         {
           "step": 400,
           "tokens": 3276800,
           "total_flops": 373138705612800.0,
-          "train_time_s": 82.619,
-          "train_loss": 5.35404,
-          "val_loss": 5.37881
+          "train_time_s": 83.436,
+          "train_loss": 5.33333,
+          "val_loss": 5.37291
         }
       ]
     }

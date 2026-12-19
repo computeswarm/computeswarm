@@ -126,7 +126,13 @@ def build_leaderboard(tier: str = "fast", baseline_id: str = "0000_baseline_gpt2
             "proposal_sha256": data["proposal_sha256"][:12],
         })
 
+    # Determine strict Champion (must beat best M_flops WITHOUT regressing held-out test loss)
     rows.sort(key=lambda r: (-r["m_flops"], r["val_loss"]))
+    base_row = next(r for r in rows if r["experiment_id"] == baseline_id)
+    best_test = min(
+        (r["test_loss"] for r in rows if r["test_loss"] is not None),
+        default=None,
+    )
 
     os.makedirs(LEADERBOARD_DIR, exist_ok=True)
 
@@ -143,18 +149,22 @@ def build_leaderboard(tier: str = "fast", baseline_id: str = "0000_baseline_gpt2
         f"> **Tier:** `{tier}` | **Baseline:** `{baseline_id}` (`val_loss = {target_loss:.4f}`, `val_bpb = {base['mean_val_bpb']:.4f}`)  ",
         f"> **Harness SHA-256:** `{harness_hash[:16]}` | **Updated:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         "",
-        "**Primary Metric — `M(FLOPs)`:** Exact ratio of `FlopCounterMode` training FLOPs required by the baseline vs. the candidate to reach the baseline's final validation loss (`L*`). Higher is better (`2.00x` = half the compute).",
+        "**Primary Metric — `M(FLOPs)`:** Ratio of `FlopCounterMode` training FLOPs required by the baseline vs. the candidate to reach the baseline's final validation loss (`L*`).  ",
+        "**Trust Model:** Local `result_fast.json` files are cryptographically hash-bound to `proposal.py` and `harness/MANIFEST.sha256`, but **official promotion requires independent reproduction** on a maintainer/CI runner plus beating held-out `test.bin` loss.",
         "",
-        "| Rank | Experiment | M(FLOPs) | M(Tokens) | M(Time) | Val Loss | Val BPB | Params | FLOPs/tok | Time | SHA |",
+        "| Rank | Experiment | M(FLOPs) | M(Tokens) | M(Time) | Val Loss | Test Loss | Val BPB | FLOPs/tok | Time | SHA |",
         "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
 
     for idx, r in enumerate(rows, 1):
         fmt_m = lambda v: f"**{v:.2f}x**" if v >= 1.0 else "<1.00x"
+        t_str = f"{r['test_loss']:.4f}" if r["test_loss"] is not None else "—"
+        if r["test_loss"] is not None and best_test is not None and r["test_loss"] == best_test:
+            t_str = f"**{t_str}**"
         md_lines.append(
             f"| {idx} | `{r['experiment_id']}` | {fmt_m(r['m_flops'])} | {fmt_m(r['m_tokens'])} | "
-            f"{fmt_m(r['m_time'])} | {r['val_loss']:.4f} | {r['val_bpb']:.4f} | "
-            f"{r['params_m']:.2f}M | {r['flops_per_tok_m']:.1f}M | {r['train_time_s']:.1f}s | `{r['proposal_sha256']}` |"
+            f"{fmt_m(r['m_time'])} | {r['val_loss']:.4f} | {t_str} | {r['val_bpb']:.4f} | "
+            f"{r['flops_per_tok_m']:.1f}M | {r['train_time_s']:.1f}s | `{r['proposal_sha256']}` |"
         )
 
     if rejected:

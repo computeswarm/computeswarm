@@ -1,13 +1,15 @@
 # Open Compute Multipliers Leaderboard
 
-> **Tier:** `fast` | **Baseline:** `0000_baseline_gpt2` (`val_loss = 6.2238`, `val_bpb = 1.9405`)  
-> **Harness SHA-256:** `273dd09bde6e0c54` | **Updated:** 2026-12-19 19:22 UTC
+> **Tier:** `fast` | **Baseline:** `0000_baseline_gpt2` (`val_loss = 6.2194`, `val_bpb = 1.9391`)  
+> **Harness SHA-256:** `7f1139b15864138a` | **Updated:** 2026-12-19 19:52 UTC
 
-**Primary Metric — `M(FLOPs)`:** Exact ratio of `FlopCounterMode` training FLOPs required by the baseline vs. the candidate to reach the baseline's final validation loss (`L*`). Higher is better (`2.00x` = half the compute).
+**Primary Metric — `M(FLOPs)`:** Ratio of `FlopCounterMode` training FLOPs required by the baseline vs. the candidate to reach the baseline's final validation loss (`L*`).  
+**Trust Model:** Local `result_fast.json` files are cryptographically hash-bound to `proposal.py` and `harness/MANIFEST.sha256`, but **official promotion requires independent reproduction** on a maintainer/CI runner plus beating held-out `test.bin` loss.
 
-| Rank | Experiment | M(FLOPs) | M(Tokens) | M(Time) | Val Loss | Val BPB | Params | FLOPs/tok | Time | SHA |
+| Rank | Experiment | M(FLOPs) | M(Tokens) | M(Time) | Val Loss | Test Loss | Val BPB | FLOPs/tok | Time | SHA |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | `0003_shift_canon_gated_polar_muon` | **4.16x** | **4.26x** | **3.07x** | 5.3788 | 1.6771 | 30.49M | 113.9M | 82.6s | `8de8a6f58457` |
-| 2 | `0002_untied_canon_muon` | **4.03x** | **4.39x** | **3.16x** | 5.3433 | 1.6660 | 30.49M | 120.9M | 83.3s | `4f01a3bee9d2` |
-| 3 | `0001_modern_muon_resformer` | **3.77x** | **3.88x** | **2.94x** | 5.4304 | 1.6931 | 17.60M | 114.5M | 79.1s | `7da2e71d9234` |
-| 4 | `0000_baseline_gpt2` | **1.00x** | **1.00x** | **1.00x** | 6.2238 | 1.9405 | 17.68M | 111.1M | 59.6s | `dbbdbaf181dc` |
+| 1 | `20261219_codex_rank128` | **5.78x** | **3.93x** | **3.12x** | 5.4598 | 5.4807 | 1.7023 | 75.5M | 73.7s | `a98511fc5a68` |
+| 2 | `0003_shift_canon_gated_polar_muon` | **4.14x** | **4.25x** | **3.03x** | 5.3729 | 5.3863 | 1.6752 | 113.9M | 83.4s | `8de8a6f58457` |
+| 3 | `0002_untied_canon_muon` | **3.94x** | **4.29x** | **3.08x** | 5.3482 | **5.3624** | 1.6675 | 120.9M | 81.6s | `4f01a3bee9d2` |
+| 4 | `0001_modern_muon_resformer` | **3.75x** | **3.87x** | **2.88x** | 5.4284 | 5.4431 | 1.6925 | 114.5M | 78.9s | `7da2e71d9234` |
+| 5 | `0000_baseline_gpt2` | **1.00x** | **1.00x** | **1.00x** | 6.2194 | 6.2377 | 1.9391 | 111.1M | 58.9s | `dbbdbaf181dc` |

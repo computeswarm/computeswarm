@@ -1,0 +1,19 @@
+# Hardened OS-level sandbox image for independently reproducing untrusted community proposals.
+# Run via scripts/run_sandboxed.sh with: --network=none --read-only --cap-drop=ALL
+FROM python:3.12-slim
+
+RUN useradd --create-home --shell /bin/bash runner
+WORKDIR /workspace
+
+# Install uv and project dependencies as root, then drop privileges permanently
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+
+COPY harness/ ./harness/
+COPY data/DATA_MANIFEST.json ./data/DATA_MANIFEST.json
+
+RUN chown -R runner:runner /workspace
+USER runner
+
+ENTRYPOINT ["uv", "run", "--no-sync", "python", "-m", "harness.verify"]

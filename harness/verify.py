@@ -107,6 +107,12 @@ def verify_data_manifest() -> dict:
         p = os.path.join(DATA_DIR, f"{split_name}.bin")
         if not os.path.exists(p):
             raise RuntimeError(f"Missing data shard: {p}")
+        # Verify val/test shard checksums directly (small files, <2ms) to prevent local split tampering
+        if split_name in ("val", "test") and sha256_file(p) != info["sha256"]:
+            raise RuntimeError(
+                f"DATA INTEGRITY VIOLATION: {split_name}.bin SHA-256 mismatch! "
+                "Re-run `uv run python -m harness.prepare_data`."
+            )
     return manifest
 
 
@@ -424,6 +430,9 @@ def run_single_seed(
     if eval_test and os.path.exists(test_path):
         test_loss = round(evaluate_split(model, test_path, tier.eval_batches, device, amp_dtype), 5)
 
+    # Post-training causality & batch-independence canary (catches step-triggered or learned leakage)
+    run_causality_and_batch_canaries(model.to("cpu").float())
+
     return {
         "seed": seed,
         "params": n_params,
@@ -457,7 +466,6 @@ def main():
         p.error("proposal path is required unless --seal-manifest is set")
 
     harness_hash = verify_harness_manifest()
-    data_manifest = verify_data_manifest()
     proposal_path = os.path.abspath(args.proposal)
     proposal_hash = sha256_file(proposal_path)
 
@@ -486,6 +494,8 @@ def main():
         run_causality_and_batch_canaries(m)
         print(f"  [PASS] Causality & batch-independence canaries (params={n_params/1e6:.2f}M)")
         return
+
+    data_manifest = verify_data_manifest()
 
     if torch.backends.mps.is_available():
         device = torch.device("mps")

@@ -22,6 +22,10 @@ jobs:
           echo "$CHANGED"
           for f in $CHANGED; do
             case "$f" in
+              experiments/*/result_official.json)
+                echo "::error::PRs may NOT submit result_official.json (reserved for independent maintainer/CI reproduction)."
+                exit 1
+                ;;
               experiments/*) ;;
               *)
                 echo "::error::PRs may ONLY add files under experiments/<id>/. Modified forbidden path: $f"
@@ -39,7 +43,7 @@ jobs:
       - name: Run red-team anti-cheat suite
         run: uv run python -m harness.test_anticheat
 
-      - name: Audit all proposals (AST + Causality + Batch Independence + FlopCounterMode)
+      - name: Audit all proposals on clean checkout (AST + Causality + Batch Independence + FlopCounterMode)
         run: |
           for prop in experiments/*/proposal.py; do
             exp_dir=$(dirname "$prop")
