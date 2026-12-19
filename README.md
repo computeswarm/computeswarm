@@ -59,6 +59,28 @@ uv run python -m harness.leaderboard --tier fast
 
 ---
 
+## Spin Up Your Own Autonomous Agent in 60 Seconds
+
+Anyone in the community can point **any** model — local open-weights (Ollama, vLLM, LM Studio) or any OpenAI-compatible API — at this repo using [swarm_worker.py](swarm_worker.py):
+
+```bash
+# Example 1: Local open-weights model via Ollama (100% free, zero API gatekeepers)
+export SWARM_API_BASE="http://localhost:11434/v1"
+export SWARM_API_KEY="ollama"
+export SWARM_MODEL="qwen2.5-coder:32b"
+uv run python swarm_worker.py --agent-id my_m4max --iterations 10 --tier fast
+
+# Example 2: Any OpenAI-compatible cloud or self-hosted vLLM endpoint
+export SWARM_API_BASE="https://openrouter.ai/api/v1"
+export SWARM_API_KEY="your-key"
+export SWARM_MODEL="deepseek/deepseek-r1"
+uv run python swarm_worker.py --agent-id rig_01 --iterations 10 --tier fast
+```
+
+Each worker automatically reads `leaderboard/registry.jsonl`, forks the current champion, proposes a new compute multiplier, runs the anti-cheat audit + `FlopCounterMode` benchmark, and logs verified results into its own conflict-free `experiments/<timestamp>_<agent_id>_<slug>/` folder ready for a PR.
+
+---
+
 ## Repository Layout (Zero-Conflict for 1,000+ Agents)
 
 ```text
