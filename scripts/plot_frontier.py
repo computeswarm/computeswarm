@@ -1,140 +1,86 @@
-"""
-Generates a clean, dark-mode SVG chart of Exact Training FLOPs vs. Validation Loss
-from verified experiments/*/result_<tier>.json files -> leaderboard/frontier.svg.
-"""
+"""Generate the README figure from the fast registry and matching curves."""
 
-import glob
 import json
-import os
+from html import escape
 
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXPERIMENTS_DIR = os.path.join(ROOT_DIR, "experiments")
-OUT_SVG = os.path.join(ROOT_DIR, "leaderboard", "frontier.svg")
+from scripts.ocm import BASE, ROOT, experiment, validate
 
-COLORS = [
-    "#64748b",  # baseline slate
-    "#38bdf8",  # cyan
-    "#22c55e",  # emerald
-    "#f59e0b",  # amber
-    "#a855f7",  # purple
-    "#f43f5e",  # rose
-]
+LABELS = {
+    BASE: "GPT-2 baseline",
+    "0001_modern_muon_resformer": "Modern Muon",
+    "0002_untied_canon_muon": "Untied Canon",
+    "0003_shift_canon_gated_polar_muon": "Gated attention",
+    "20261219_codex_rank128": "Rank 128",
+}
+COLORS = ["#62e3bd", "#fbb577", "#a7a5ff", "#78bffb", "#a7b3bd"]
 
 
-def main(tier: str = "fast"):
-    files = sorted(glob.glob(os.path.join(EXPERIMENTS_DIR, "*", f"result_{tier}.json")))
-    reg_path = os.path.join(ROOT_DIR, "leaderboard", "registry.jsonl")
-    multipliers = {}
-    if os.path.exists(reg_path):
-        with open(reg_path) as f:
-            for line in f:
-                if line.strip():
-                    r = json.loads(line)
-                    multipliers[r["experiment_id"]] = r["m_flops"]
-
-    runs = []
-    for fpath in files:
-        with open(fpath) as f:
-            d = json.load(f)
-        hist = [pt for pt in d["runs"][0]["history"] if pt["step"] > 0]
-        runs.append((d["experiment_id"], hist, d["mean_val_loss"]))
-
-    if not runs:
-        print("No verified results to plot.")
-        return
-
-    # Sort chronologically so baseline is index 0
-    runs.sort(key=lambda x: x[0])
-
-    W, H = 880, 440
-    ML, MR, MT, MB = 72, 30, 62, 64
-    PW, PH = W - ML - MR, H - MT - MB
-
-    all_flops = [pt["total_flops"] for _, h, _ in runs for pt in h]
-    all_loss = [pt["val_loss"] for _, h, _ in runs for pt in h]
-    x_min, x_max = 0.0, max(all_flops) * 1.04
-    y_min = max(4.0, min(all_loss) - 0.25)
-    y_max = min(7.6, max(all_loss) + 0.15)
-
-    def sx(x: float) -> float:
-        return ML + (x - x_min) / max(x_max - x_min, 1e-9) * PW
-
-    def sy(y: float) -> float:
-        return MT + (y_max - y) / max(y_max - y_min, 1e-9) * PH
-
-    base_loss = next((loss for eid, _, loss in runs if eid == "0000_baseline_gpt2"), runs[0][2])
-    best_id, _, best_loss = min(runs, key=lambda r: r[2])
-    best_m = multipliers.get(best_id, 1.0)
-
-    parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
-        '<defs><style>',
-        '  .bg { fill: #0b1120; }',
-        '  .grid { stroke: #1e293b; stroke-width: 1; }',
-        '  .axis { stroke: #475569; stroke-width: 1.2; }',
-        '  .title { fill: #f8fafc; font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
-        '  .sub { fill: #94a3b8; font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
-        '  .tick { fill: #94a3b8; font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace; }',
-        '  .label { fill: #cbd5e1; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
-        '  .badge { fill: #052e16; stroke: #22c55e; stroke-width: 1.2; rx: 6; }',
-        '  .badge-txt { fill: #4ade80; font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; }',
-        '</style></defs>',
-        f'<rect class="bg" width="{W}" height="{H}" rx="12"/>',
-        f'<text class="title" x="{ML}" y="30">Open Compute Multipliers — Exact FLOPs vs. Validation Loss</text>',
-        f'<text class="sub" x="{ML}" y="48">WikiText-103 (GPT-2 BPE) · PyTorch FlopCounterMode (fwd + bwd + optimizer.step) · Anti-Reward-Hack Verified</text>',
-        f'<rect class="badge" x="{W - 210}" y="16" width="180" height="30" rx="6"/>',
-        f'<text class="badge-txt" x="{W - 120}" y="36" text-anchor="middle">BEST: {best_m:.2f}x M(FLOPs)</text>',
+def chart():
+    rows = [
+        json.loads(line)
+        for line in (ROOT / "leaderboard/registry.jsonl").read_text().splitlines()
     ]
-
-    # Grid lines
-    for i in range(6):
-        yv = y_min + i * (y_max - y_min) / 5
-        yy = sy(yv)
-        parts.append(f'<line class="grid" x1="{ML}" y1="{yy:.1f}" x2="{W - MR}" y2="{yy:.1f}"/>')
-        parts.append(f'<text class="tick" x="{ML - 10}" y="{yy + 4:.1f}" text-anchor="end">{yv:.2f}</text>')
-
-    for i in range(5):
-        xv = x_min + i * (x_max - x_min) / 4
-        xx = sx(xv)
-        parts.append(f'<line class="grid" x1="{xx:.1f}" y1="{MT}" x2="{xx:.1f}" y2="{H - MB}"/>')
-        parts.append(f'<text class="tick" x="{xx:.1f}" y="{H - MB + 18}" text-anchor="middle">{xv/1e14:.1f}e14</text>')
-
-    # Axes
-    parts.append(f'<line class="axis" x1="{ML}" y1="{MT}" x2="{ML}" y2="{H - MB}"/>')
-    parts.append(f'<line class="axis" x1="{ML}" y1="{H - MB}" x2="{W - MR}" y2="{H - MB}"/>')
-    parts.append(f'<text class="label" x="{ML + PW / 2:.1f}" y="{H - 18}" text-anchor="middle">Cumulative Exact Training FLOPs (FlopCounterMode)</text>')
-    parts.append(f'<text class="label" x="20" y="{MT + PH / 2:.1f}" text-anchor="middle" transform="rotate(-90 20 {MT + PH / 2:.1f})">Validation Loss (nats / token, lower is better)</text>')
-
-    # Baseline target horizontal line
-    by = sy(base_loss)
-    parts.append(f'<line x1="{ML}" y1="{by:.1f}" x2="{W - MR}" y2="{by:.1f}" stroke="#64748b" stroke-dasharray="5,5" stroke-width="1.2"/>')
-    parts.append(f'<text class="tick" x="{W - MR - 4}" y="{by - 6:.1f}" text-anchor="end">Baseline L* = {base_loss:.4f} (1.00x)</text>')
-
-    # Curves + legend
-    lx = ML + 14
-    ly = MT + 18
-    for idx, (eid, hist, final_loss) in enumerate(runs):
-        color = COLORS[idx % len(COLORS)]
-        sw = "2.8" if eid == best_id else ("1.8" if idx == 0 else "2.2")
-        pts = " ".join(f"{sx(pt['total_flops']):.1f},{sy(pt['val_loss']):.1f}" for pt in hist)
-        parts.append(f'<polyline fill="none" stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" points="{pts}"/>')
-        last = hist[-1]
-        parts.append(f'<circle cx="{sx(last["total_flops"]):.1f}" cy="{sy(last["val_loss"]):.1f}" r="4" fill="{color}"/>')
-
-        m_val = multipliers.get(eid, 1.0)
-        legend_y = ly + idx * 19
-        parts.append(f'<rect x="{W - MR - 310}" y="{legend_y - 9}" width="12" height="4" rx="2" fill="{color}"/>')
-        parts.append(
-            f'<text class="tick" x="{W - MR - 292}" y="{legend_y - 4}">'
-            f'{eid} ({m_val:.2f}x · L={final_loss:.3f})</text>'
+    runs = []
+    for row in rows:
+        path = experiment(row["experiment_id"])
+        d = validate(path, "fast")
+        if row["tier"] != "fast" or row["proposal_sha256"] != d["proposal_sha256"][:12]:
+            raise ValueError(f"Stale registry entry for {path.name}")
+        runs.append((row, d["runs"][0]["history"][1:]))
+    best = max(rows, key=lambda r: r["m_flops"])
+    target = next(r["val_loss"] for r in rows if r["experiment_id"] == BASE)
+    height = max(480, 200 + len(rows) * 53)
+    x = lambda f: 80 + 625 * f / max(h[-1]["total_flops"] for _, h in runs)
+    top = max(p["val_loss"] for _, h in runs for p in h) + 0.05
+    bottom = min(p["val_loss"] for _, h in runs for p in h) - 0.07
+    y = lambda loss: 122 + (height - 200) * (top - loss) / (top - bottom)
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 {height}" width="1060" height="{height}" role="img">',
+        "<title>Fast screen by counted FLOPs to the baseline validation target</title>",
+        "<style>text{font-family:Arial,sans-serif;fill:#dce7ed;font-size:16px}.small{fill:#abbac7;font-size:14px}.large{font-weight:bold;font-size:27px}</style>",
+        '<rect width="100%" height="100%" rx="14" fill="#101b25"/>',
+        '<text x="36" y="46" class="large">How much training compute reaches the same loss?</text>',
+        '<text x="36" y="76" class="small">WikiText-103   /   400 steps   /   3.28M tokens   /   one seed   /   Apple M4 Max</text>',
+        f'<text x="1020" y="46" class="large" style="fill:#62e3bd" text-anchor="end">{best["m_flops"]:.2f}×</text>',
+        '<text x="1020" y="76" class="small" text-anchor="end">Best fast multiplier</text>',
+        '<text x="80" y="109" class="small">Validation loss ↓</text>',
+        '<text x="758" y="109" class="small">Model</text><text x="1020" y="109" text-anchor="end" class="small">M(FLOPs)</text>',
+    ]
+    for j in range(5):
+        val = bottom + (top - bottom) * j / 4
+        yy = y(val)
+        svg.append(
+            f'<path d="M80 {yy:.1f}H705" stroke="#2b3948"/><text x="65" y="{yy + 5:.1f}" class="small" text-anchor="end">{val:.2f}</text>'
         )
-
-    parts.append("</svg>")
-    os.makedirs(os.path.dirname(OUT_SVG), exist_ok=True)
-    with open(OUT_SVG, "w") as f:
-        f.write("\n".join(parts) + "\n")
-    print(f"Wrote {OUT_SVG}")
+        f = max(h[-1]["total_flops"] for _, h in runs) * j / 4
+        svg.append(
+            f'<text x="{x(f):.1f}" y="{height - 52}" class="small" text-anchor="middle">{f / 1e12:.0f}</text>'
+        )
+    svg += [
+        f'<text x="390" y="{height - 20}" text-anchor="middle">Counted training FLOPs (trillions)</text>',
+        f'<path d="M80 {y(target):.1f}H705" stroke="#d3dfe5" stroke-dasharray="6 6"/>',
+        f'<text x="695" y="{y(target) + 23:.1f}" text-anchor="end" class="small">Target {target:.4f}</text>',
+    ]
+    for i, (r, h) in reversed(list(enumerate(runs))):
+        color = COLORS[i % len(COLORS)]
+        name = r["experiment_id"]
+        label = escape(LABELS.get(name, name[:19]))
+        pts = " ".join(f"{x(p['total_flops']):.1f},{y(p['val_loss']):.1f}" for p in h)
+        yy = 144 + i * 53
+        svg += [
+            f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="{3.7 if i == 0 else 2.2}" stroke-linejoin="round"/>',
+            f'<circle cx="{x(h[-1]["total_flops"]):.1f}" cy="{y(h[-1]["val_loss"]):.1f}" r="4" fill="{color}"/>',
+            f'<circle cx="765" cy="{yy - 5}" r="5" fill="{color}"/><text x="782" y="{yy}">{label}</text>',
+            f'<text x="1020" y="{yy}" text-anchor="end" style="fill:{color};font-weight:bold">{r["m_flops"]:.3f}×</text>',
+            f'<text x="782" y="{yy + 19}" class="small">Final loss {r["val_loss"]:.4f}</text>',
+        ]
+    svg += [
+        f'<text x="758" y="{height - 49}" class="small">Dashed line = baseline final loss.</text>',
+        f'<text x="758" y="{height - 27}" class="small">Crossings use log interpolation.</text>',
+        "</svg>",
+    ]
+    return "\n".join(svg) + "\n"
 
 
 if __name__ == "__main__":
-    main()
+    (ROOT / "leaderboard/frontier.svg").write_text(chart())

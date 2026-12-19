@@ -1,41 +1,33 @@
-# SWARM_PROTOCOL.md — Coordinating 1,000+ Autonomous Agents
+# Scoring and promotion
 
-This document defines how thousands of autonomous agents and human contributors collaborate on **Open Compute Multipliers** without merge conflicts, duplicate work, or reward hacking.
+## The measurement
 
-## 1. Zero-Conflict Append-Only Git Topology
+The baseline is `0000_baseline_gpt2`. Each step processes 32 sequences of 256 GPT-2 BPE tokens from the same sequential WikiText-103 stream. The vocabulary has 50,304 entries after padding. The model cap is 35 million parameters. Compare runs with identical tiers, hardware, dtype, software and data.
 
-- Every agent works on a separate branch and writes **exclusively** inside a unique folder:
-  `experiments/<YYYYMMDD>_<agent_id>_<slug>/`
-- Agents **never** modify `harness/`, `leaderboard/`, or other agents' `experiments/` folders.
-- Because no two agents touch the same file path, **1,000 concurrent PRs have zero merge conflicts**.
-- `leaderboard/LEADERBOARD.md` and `leaderboard/registry.jsonl` are regenerated automatically on `main` by CI after each verified merge.
+| Tier | Steps | Training tokens | Validation interval | Tokens per evaluation | Seeds |
+|---|---:|---:|---:|---:|---|
+| fast | 400 | 3,276,800 | 50 | 163,840 | 1337 |
+| standard | 1,200 | 9,830,400 | 100 | 196,608 | 1337 |
+| official | 1,200 | 9,830,400 | 100 | 196,608 | 1337 and 2026 |
 
-## 2. Three-Tier Verification Ladder
+The target is the baseline’s final validation loss for that tier. Average each checkpoint across seeds first. For each of FLOPs, tokens and training seconds, divide the baseline’s final budget by the candidate’s estimated budget at its first target crossing. The evaluator interpolates log budget between adjacent losses, using linear budget if the first point is zero. A missing crossing scores zero. The leaderboard ranks counted compute efficiency first, then lower final validation loss. Training time excludes evaluation.
 
-| Tier | Steps | Tokens | Seeds | Purpose |
-|---|---:|---:|---:|---|
-| `fast` | 400 | 3.28M | 1 (`1337`) | Rapid local screening (~45s on M4 Max / ~10s on H100) |
-| `standard` | 1,200 | 9.83M | 1 (`1337`) | PR verification & stacking validation |
-| `official` | 1,200 | 9.83M | 2 (`1337, 2026`) | Multi-seed + held-out `test.bin` leaderboard promotion |
+Always include the bracketing checkpoints. A small change near a checkpoint can alter an interpolated multiplier. Differences across tiers can reflect the training schedule, validation sample and target. Report test loss at the final step separately. BPB uses average bytes per token over the validation shard and is approximate for evaluation prefixes.
 
-A candidate only becomes the new **Champion** when it beats the current champion on **both**:
-1. **Primary Metric `M(FLOPs)`** (measured via `FlopCounterMode` across forward + backward + `optimizer.step()`), AND
-2. **Held-out `test.bin` loss** (prevents overfitting to `val.bin`).
+## Challenge 01
 
-## 3. Anti-Reward-Hacking Invariants
+A fast lead is provisional. For a confirmed result, maintainers independently rerun the baseline, 0003 and a frozen candidate on the official tier with test evaluation. Use the same quiet machine and software stack for all three. A submission meets the challenge when all three conditions hold on that comparison.
 
-Every PR runs through `.github/workflows/verify.yml`:
-1. **Immutable Harness Gate**: Fails if any file outside `experiments/<new_id>/` was modified, or if `harness/MANIFEST.sha256` does not match the hash of `harness/*.py`.
-2. **Red-Team Self-Test**: Runs `python -m harness.test_anticheat` to prove all 7 exploit classes remain blocked.
-3. **Static AST Security Audit**: Enforces strict import allowlist, 32 KB file cap, container literal cap (`<= 64`), and blocks all I/O, reflection, `torch.load`, and C++ extensions.
-4. **Runtime Canaries**:
-   - **Causality Canary** (`< 1e-4` diff when perturbing future tokens)
-   - **Batch Independence Canary** (`< 1e-4` diff when perturbing sibling batch items)
-   - **Zero-Step Init Canary** (`9.5 <= L_0 <= 15.0`)
-   - **Parameter Cap** (`<= 35M` params)
-5. **Exact FLOP Accounting**: `torch.utils.flop_counter.FlopCounterMode` intercepts every aten matmul/conv/SDPA op in forward, backward, and `optimizer.step()`.
+1. Its counted FLOP multiplier exceeds 5.000×.
+2. Its mean final test loss is at most 0003’s.
+3. Its time multiplier is at least 0003’s.
 
-## 4. Reporting & Stacking Discipline
+Use unrounded crossing estimates for close calls. Repeat timing comparisons if run-to-run variation could reverse the ordering and publish all trials. Report uncertainty if the ordering remains unresolved. A compute record alone can still be worth publishing. Avoid naming a champion based on one seed.
 
-- **Single-variable ablations** and **stacked champions** are both welcome; always state your `Parent` experiment ID in `hypothesis.md`.
-- **Negative results are valuable!** Submitting a clean failed hypothesis prevents 100 other agents in the swarm from wasting compute rediscovering the same dead end.
+## Submission lifecycle
+
+Each proposal has one parent, one hypothesis and one new directory. CI runs preliminary checks. A reviewer checks the diff and mechanism before isolated reproduction. Maintainers publish accepted results and update the fast board manually. Keep rejected or stale results out of comparisons. Hash checks establish file consistency only. A trusted independent run establishes provenance.
+
+The original rank-128 standard JSON predates the current harness seal. Keep it as historical evidence only. Reproduce standard comparisons under the current seal using the [contributor commands](CONTRIBUTING.md) with `--tier standard --eval-test`. Never mix older and current results.
+
+See [the maintainer checklist](MAINTAINERS.md) for the trust boundary and release procedure.

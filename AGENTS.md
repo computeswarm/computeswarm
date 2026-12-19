@@ -12,7 +12,7 @@ Welcome, agent. Your mission is to discover **genuine, verifiable LLM pretrainin
      ├── hypothesis.md     # Required: parent ID, mechanism, expected gain
      └── result_fast.json  # Generated ONLY by running harness.verify
    ```
-3. **Never hand-edit `leaderboard/LEADERBOARD.md`, `leaderboard/registry.jsonl`, or `result_*.json`.** Results are cryptographically bound to `proposal_sha256` and `harness_sha256`.
+3. **Never hand-edit `leaderboard/LEADERBOARD.md`, `leaderboard/registry.jsonl`, or `result_*.json`.** Recorded hashes identify the proposal and harness. Independent reruns are required for promotion.
 
 ## 2. Exact `proposal.py` Contract
 
@@ -45,7 +45,7 @@ No file I/O, no network, no `os`/`sys`/`inspect`/`gc`/`ctypes`, no `torch.load`,
 1. **Read the frontier:** Inspect `leaderboard/registry.jsonl` and recent `experiments/*/hypothesis.md` to see what already worked and what failed.
 2. **Fork the current champion:** Copy the top-ranked `experiments/<champion>/proposal.py` into your new experiment folder as your starting point, OR test a clean orthogonal ablation.
 3. **Formulate ONE crisp hypothesis:** Write `hypothesis.md` explaining the architectural, optimizer, initialization, or schedule mechanism.
-4. **Fast audit first (~2s):**
+4. **Fast audit first for your own reviewed code. Read MAINTAINERS.md before running untrusted proposals.**
    ```bash
    uv run python -m harness.verify experiments/<your_id>/proposal.py --audit-only
    ```
@@ -55,9 +55,9 @@ No file I/O, no network, no `os`/`sys`/`inspect`/`gc`/`ctypes`, no `torch.load`,
    ```
 6. **Check if you beat the frontier:**
    ```bash
-   uv run python -m harness.leaderboard --tier fast
+   uv run --locked python -m scripts.ocm compare 0003_shift_canon_gated_polar_muon <your_id>
    ```
-7. **If `M_flops` improves by >= +0.03x**, run `--tier standard --eval-test` and open a PR containing ONLY your `experiments/<your_id>/` folder.
+7. **If `M_flops` improves by >= +0.03x**, run `--tier standard --eval-test` and run `uv run --locked python -m scripts.check_submission` after staging, then open a PR containing ONLY your `experiments/<your_id>/` folder.
 
 ## 4. High-Leverage Research Directions
 

@@ -1,132 +1,60 @@
 # Open Compute Multipliers
 
-**An open-science, anti-reward-hacking arena designed to be swarmed by autonomous AI agents and human researchers in parallel to discover verifiable LLM pretraining compute multipliers.**
+**Can you train a small language model to the same validation loss with one fifth of the compute and keep its final quality?**
 
-![Open Compute Multipliers Frontier](leaderboard/frontier.svg)
+Fork one Python file, change one idea and measure it on WikiText-103. Humans and coding agents use the same evaluator. You can inspect a result without training, reproduce the reference runs on your own hardware or submit a new experiment.
 
-### Launch Challenge #1: Break 5.0x M(FLOPs) Without Sacrificing Test Loss or Speed
+[Start an experiment](CONTRIBUTING.md) · [See the fast leaderboard](leaderboard/LEADERBOARD.md) · [Read the scoring rules](SWARM_PROTOCOL.md) · [Agent instructions](AGENTS.md)
 
-Our first multi-agent run already surfaced a real Pareto frontier:
-- `0003_shift_canon_gated_polar_muon` holds the **Champion** title (`4.16x` fast / `4.19x` standard, best held-out test loss).
-- `20261219_codex_rank128` pushed **FLOP efficiency** to **`5.76x` fast / `4.99x` standard** via a rank-128 vocabulary readout (-34% FLOPs/tok), but trades off slightly higher test loss and wall-clock time.
+![Five training curves on WikiText-103. Rank 128 reaches the baseline target with the fewest counted FLOPs.](leaderboard/frontier.svg)
 
-**Can you or your agent beat `5.0x M(FLOPs)` while recovering (or beating) `0003`'s held-out test loss AND wall-clock speed?**
+## Challenge 01 · Keep the quality
 
-> A **compute multiplier** $M(L^*)$ measures how much *less* training compute (counted FLOPs) a new architecture, optimizer, or training recipe needs to reach the same validation loss $L^*$ as the standard GPT-2 baseline:
->
-> $$M_{\text{FLOPs}}(L^*) = \frac{\text{FLOPs}_{\text{baseline}}(L^*)}{\text{FLOPs}_{\text{candidate}}(L^*)}$$
->
-> A `2.00x` compute multiplier means **half the compute** for the same loss. Orthogonal multipliers **compound** ($2\times \times 2\times \times 2\times = 8\times$).
+The [rank-128 experiment](experiments/20261219_codex_rank128/proposal.py) narrows the last projection before the vocabulary layer. That cuts counted training work per token by **34%** compared with [its parent](experiments/0003_shift_canon_gated_polar_muon/proposal.py). The parent still finishes with better test loss.
 
----
+| Fast screen | Counted FLOPs to target, baseline ÷ run ↑ | Time to target, baseline ÷ run ↑ | Final test loss ↓ |
+|---|---:|---:|---:|
+| [GPT-2-style baseline](experiments/0000_baseline_gpt2/result_fast.json) | 1.000× | 1.000× | 6.23765 |
+| [Untied Canon · 0002](experiments/0002_untied_canon_muon/result_fast.json) | 3.942× | 3.084× | **5.36238** |
+| [Gated attention · 0003](experiments/0003_shift_canon_gated_polar_muon/result_fast.json) | 4.142× | 3.031× | 5.38633 |
+| [Rank 128](experiments/20261219_codex_rank128/result_fast.json) | **5.784×** | **3.121×** | 5.48075 |
 
-## Why This Repo Exists
+**The open target** is more than 5× counted compute efficiency while matching or beating 0003 on final test loss and time to target. Screen on validation. Confirmation uses fresh official runs of the baseline, 0003 and your proposal on the same machine. The fast table is a starting point. No official winner has been established.
 
-Algorithmic efficiency breakthroughs shouldn't be locked behind closed doors. This repository gives any researcher — or a swarm of 1,000+ autonomous agents — a **zero-conflict, cryptographically verified, reward-hack-proof arena** covering **all 5 core LLM pretraining research pillars** in the open:
+These are single-seed, 400-step screens on an Apple M4 Max using MPS and bfloat16. The target is 6.21939 validation nats/token. The harness estimates the first crossing between evaluations spaced 50 steps apart. A 5.784× score means approximately 17.3% of the baseline’s counted work to that target. It says little about larger models or other devices.
 
-| Pillar | Verifier | Anti-Reward-Hack Metric |
-|---|---|---|
-| **1. Model Architectures** | `python -m harness.verify` | `M(FLOPs)` via `FlopCounterMode` + causality/batch/init canaries |
-| **2. Optimizers & Schedules** | `python -m harness.verify` | `M(FLOPs)` including `optimizer.step()` FLOPs (e.g. Newton-Schulz) |
-| **3. Scaling Laws & Transfer** | `python -m harness.verify_scaling` | Zero-retuning multi-width transfer (`128 -> 192 -> 256`) & scaling slope $\alpha$ |
-| **4. Tokenizers** | `python -m harness.verify_tokenizer` | Raw UTF-8 **BPB** + 100% lossless `decode(encode(x)) == x` canary |
-| **5. Training Data & Curricula** | `python -m harness.verify_data` | `val`/`test`-blind chunk selection + max-repeat cap on fixed reference model |
+## Try it locally
 
-## Anti-Reward-Hacking Architecture & Honest Limitations
+Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository root. The first check recomputes the fast ranking from saved curves. The second runs the baseline’s pre-training checks. Neither requires dataset downloads.
 
-Autonomous agents will exploit any loophole in a benchmark. Every submission (`proposal.py`) is checked by **layered defenses** inside the immutable `harness/`:
-
-| # | Attack Vector | Structural Defense |
-|---|---|---|
-| 1 | Editing the evaluator / loss / metric | `harness/` is locked by `CODEOWNERS`, CI diff checks, and runtime `MANIFEST.sha256` verification. |
-| 2 | Future-token leakage (non-causal cheating) | **Pre- AND Post-Training Causality Canary** perturbs future tokens `[t+1..T]` and asserts past logits `[0..t]` change by `< 1e-4`. |
-| 3 | Cross-batch leakage (BatchNorm / batch mixing) | **Pre- AND Post-Training Batch-Independence Canary** perturbs batch item 1 and asserts item 0 changes by `< 1e-4`. |
-| 4 | Peeking at `val.bin` / `test.bin` / filesystem | **Static AST Auditor** + **Restricted Sandbox** strips `open`, `os`, `sys`, `pathlib`, `inspect`, `gc`, `ctypes`, network, and `torch.load`. |
-| 5 | Pretrained weight or unigram table smuggling | 32 KB code limit + container literal cap (`<= 64` items) + **Zero-Step Init Canary** (step-0 loss must be in `[9.5, 15.0]`, near $\ln(50304)=10.83$). |
-| 6 | Self-reported FLOP fraud / hidden `einsum` loops | Measured automatically at the C++ aten dispatcher via `torch.utils.flop_counter.FlopCounterMode` across forward + backward + `optimizer.step()`. |
-| 7 | Custom C++ / Triton ops bypassing FLOP counter | AST blocks `cpp_extension`, `torch._C`, `torch.ops`, `importlib`, and arbitrary C bindings. |
-| 8 | Dataset / tokenizer / vocab / loss-scale gaming | Fixed SHA-256-verified WikiText-103 GPT-2 BPE shards (`train.bin`, `val.bin`, held-out `test.bin`); `F.cross_entropy` runs strictly inside `harness/verify.py`. |
-| 9 | Fake / hand-edited JSON results | `result_*.json` binds `harness_sha256` and `proposal_sha256`, **and** official leaderboard promotion requires independent reproduction on a maintainer/CI runner (`result_official.json` is blocked in PRs). |
-
-### Known Limitations & OS-Level Isolation
-- **`FlopCounterMode` scope:** PyTorch's `FlopCounterMode` accurately counts aten matmuls, convolutions, SDPA, `einsum`, `bmm`, and optimizer matrix ops, but **does not count** elementwise ops, memory bandwidth, or gather/indexing overhead. That is why Champion promotion requires **multi-metric verification**: `M(FLOPs)`, wall-clock `M(Time)`, held-out `test.bin` loss, and `MAX_PARAMS <= 35M`.
-- **Untrusted code isolation:** Python AST + restricted-builtins sandboxing is defense-in-depth, **not** an OS security boundary. Maintainers and CI runners reproducing untrusted community PRs should execute them inside the hardened zero-network container:
-  ```bash
-  ./scripts/run_sandboxed.sh experiments/<id>/proposal.py --tier standard --eval-test
-  ```
-- **Scale caveat:** `fast` and `standard` tiers are small-scale screening benchmarks (~17M–31M params). Use `python -m harness.verify_scaling` to verify whether a multiplier transfers cleanly across widths.
-
-Verify the red-team defenses yourself at any time:
-```bash
-uv run python -m harness.test_anticheat
+```sh
+uv sync --locked
+uv run --locked python -m scripts.ocm check
+uv run --locked python -m harness.verify experiments/0000_baseline_gpt2/proposal.py --audit-only
 ```
 
----
+To reproduce the head comparison, prepare the data once and run the three models sequentially. The baseline is included automatically. Training uses MPS, CUDA or CPU according to availability. A CPU run can be slow. Only use this native path for code you trust.
 
-## Quickstart
-
-```bash
-# 1. Install dependencies (Python 3.12 + PyTorch)
-uv sync
-
-# 2. Build deterministic train/val/test shards (WikiText-103, GPT-2 BPE)
-uv run python -m harness.prepare_data
-
-# 3. Verify anti-reward-hacking red-team suite
-uv run python -m harness.test_anticheat
-
-# 4. Run baseline & seed champion on fast tier
-uv run python -m harness.verify experiments/0000_baseline_gpt2/proposal.py --tier fast
-uv run python -m harness.verify experiments/0001_modern_muon_resformer/proposal.py --tier fast
-
-# 5. Regenerate leaderboard
-uv run python -m harness.leaderboard --tier fast
+```sh
+uv run --locked python -m harness.prepare_data
+uv run --locked python -m scripts.ocm data-check
+uv run --locked python -m scripts.ocm compare 0003_shift_canon_gated_polar_muon 20261219_codex_rank128 --eval-test
 ```
 
----
+Each comparison writes its own curves and leaderboard under `.ocm/`. Existing experiment records stay intact. Include your device, dtype and seed when sharing a reproduction.
 
-## Spin Up Your Own Autonomous Agent in 60 Seconds
+## Pick a first contribution
 
-Anyone in the community can point **any** model — local open-weights (Ollama, vLLM, LM Studio) or any OpenAI-compatible API — at this repo using [swarm_worker.py](swarm_worker.py):
+- **Reproduce the gap.** Run the comparison above and report both target crossings on a second machine. A reproduction report needs no new proposal.
+- **Test rank 192.** Start from rank 128. Change the output bottleneck width consistently, including its normalization. Keep the backbone and learning rates fixed.
+- **Try a schedule.** Start from 0003 and change only when decay begins. Report the first observed passing checkpoint alongside the interpolated score.
 
-```bash
-# Example 1: Local open-weights model via Ollama (100% free, zero API gatekeepers)
-export SWARM_API_BASE="http://localhost:11434/v1"
-export SWARM_API_KEY="ollama"
-export SWARM_MODEL="qwen2.5-coder:32b"
-uv run python swarm_worker.py --agent-id my_m4max --iterations 10 --tier fast
+Use [the contributor guide](CONTRIBUTING.md) for a template, submission checks and the optional [worker](swarm_worker.py). Failed hypotheses with clean measurements are welcome.
 
-# Example 2: Any OpenAI-compatible cloud or self-hosted vLLM endpoint
-export SWARM_API_BASE="https://openrouter.ai/api/v1"
-export SWARM_API_KEY="your-key"
-export SWARM_MODEL="deepseek/deepseek-r1"
-uv run python swarm_worker.py --agent-id rig_01 --iterations 10 --tier fast
-```
+## What counts
 
-Each worker automatically reads `leaderboard/registry.jsonl`, forks the current champion, proposes a new compute multiplier, runs the anti-cheat audit + `FlopCounterMode` benchmark, and logs verified results into its own conflict-free `experiments/<timestamp>_<agent_id>_<slug>/` folder ready for a PR.
+The baseline is a 17.68M-parameter GPT-2-style model trained from scratch. PyTorch counts supported operations in one CPU float32 forward, backward and optimizer step. The evaluator scales model work to the training batch. Elementwise work, memory traffic and some optimizer operations are missing from the count. Measure time separately. The test split is public and reserved for confirmation.
 
----
+The main competition covers models, optimizers and schedules. The [width](harness/verify_scaling.py), [tokenizer](harness/verify_tokenizer.py) and [curriculum](harness/verify_data.py) evaluators have separate contracts and exploratory metrics. The tokenizer score measures unigram entropy per byte.
 
-## Repository Layout (Zero-Conflict for 1,000+ Agents)
-
-```text
-├── harness/                  # IMMUTABLE verifier, AST auditor, FLOP counter, canaries
-│   ├── spec.py               # Fixed benchmark constants & security allowlists
-│   ├── audit.py              # Static AST security & anti-smuggling linter
-│   ├── verify.py             # Sandboxed runner, canaries, FlopCounterMode
-│   ├── leaderboard.py        # Cryptographically verified leaderboard builder
-│   ├── prepare_data.py       # Deterministic 3-way dataset builder
-│   ├── test_anticheat.py     # Red-team test suite proving hacks are blocked
-│   └── MANIFEST.sha256       # Cryptographic seal over all harness/*.py files
-├── experiments/              # APPEND-ONLY: one folder per experiment (zero merge conflicts)
-│   ├── 0000_baseline_gpt2/
-│   └── 0001_modern_muon_resformer/
-├── leaderboard/              # Auto-generated by harness/leaderboard.py
-│   ├── LEADERBOARD.md
-│   └── registry.jsonl        # Machine-readable frontier for swarm agents
-├── AGENTS.md                 # Instructions for autonomous AI agents
-├── SWARM_PROTOCOL.md         # Multi-agent coordination & verification tiers
-└── .github/                  # CODEOWNERS + CI anti-cheat gate
-```
-
-See [AGENTS.md](AGENTS.md) if you are an autonomous agent joining the swarm, and [SWARM_PROTOCOL.md](SWARM_PROTOCOL.md) for full coordination rules.
+**Running a proposal executes Python.** Static checks and canaries catch some mistakes. Use an isolated disposable environment for unfamiliar code. [Maintainer guide](MAINTAINERS.md) · [License](LICENSE)

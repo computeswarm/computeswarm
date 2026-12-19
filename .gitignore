@@ -11,3 +11,8 @@ data/*.bin
 .DS_Store
 .vscode/
 .idea/
+
+# Local reproductions and scratch boards
+.ocm/
+.env
+.env.*

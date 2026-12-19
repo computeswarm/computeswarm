@@ -1,0 +1,7 @@
+**
+!Dockerfile.sandbox
+!uv.lock
+!pyproject.toml
+!harness/
+!harness/*.py
+!harness/MANIFEST.sha256

@@ -1,19 +1,16 @@
-# Hardened OS-level sandbox image for independently reproducing untrusted community proposals.
-# Run via scripts/run_sandboxed.sh with: --network=none --read-only --cap-drop=ALL
 FROM python:3.12-slim
-
-RUN useradd --create-home --shell /bin/bash runner
 WORKDIR /workspace
-
-# Install uv and project dependencies as root, then drop privileges permanently
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
-
+# Keep the host GPU lock intact and install its matching CPU build for audits.
+RUN python -c 'import tomllib; print("\n".join(p["name"]+"=="+p["version"] for p in tomllib.load(open("uv.lock","rb"))["package"]))' > /tmp/constraints.txt
+RUN case "$(uname -m)" in \
+      aarch64) hash=674cea895e38e9fe44baeb95554083576266e5a3aaa8edf67d2b1d89439dc03e ;; \
+      x86_64) hash=3fbb45061f100b1ecc181ae0f4cae84f485569b51b59d069dff1127e2afb199e ;; \
+      *) exit 1 ;; esac && \
+    uv venv && uv pip install --no-cache --constraint /tmp/constraints.txt numpy \
+    "https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-manylinux_2_28_$(uname -m).whl#sha256=$hash"
 COPY harness/ ./harness/
-COPY data/DATA_MANIFEST.json ./data/DATA_MANIFEST.json
-
-RUN chown -R runner:runner /workspace
-USER runner
-
-ENTRYPOINT ["uv", "run", "--no-sync", "python", "-m", "harness.verify"]
+ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2
+USER 10001:10001
+ENTRYPOINT ["/workspace/.venv/bin/python", "-u", "-m", "harness.verify"]
